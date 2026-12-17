@@ -1,0 +1,62 @@
+name: Verify Codex on GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/codex-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the Graphite and Ember branch
+        id: source
+        uses: actions/checkout@v6
+        with:
+          repository: HarshilSevak63/lineage-studio-v2
+          ref: refs/heads/codex/graphite-ember
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Record the tested source revision
+        env:
+          REVISION: ${{ steps.source.outputs.commit }}
+        run: |
+          test -s dist/index.html
+          test "$REVISION" = "$(git rev-parse HEAD)"
+          echo "$REVISION" > dist/preview-revision.txt
+          echo "Preview of [codex/graphite-ember at $REVISION](https://github.com/HarshilSevak63/lineage-studio-v2/commit/$REVISION)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the tested preview
+        id: deployment
+        uses: actions/deploy-pages@v5
