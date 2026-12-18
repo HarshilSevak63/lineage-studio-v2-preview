@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/codex-pages.yml
+      - codex-revision.txt
   workflow_dispatch:
 
 permissions:
